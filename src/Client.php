@@ -1,0 +1,212 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Unimails\UnimailPhpSdk;
+
+class Client
+{
+    public const DOMAIN = 'https://uniapi.allcloud.top/unimail';
+    public const TIMEOUT_SECONDS = 120;
+
+    /** @var string[] */
+    private static $supportLang = ['zh', 'en', 'vi', 'th', 'id', 'gu'];
+
+    /** @var string */
+    private $host;
+
+    /** @var string */
+    private $key;
+
+    /** @var string */
+    private $lang = 'zh';
+
+    /** @var int */
+    private $timeout;
+
+    public function __construct(string $key, string $host = self::DOMAIN, int $timeout = self::TIMEOUT_SECONDS)
+    {
+        $this->host = rtrim($host, '/');
+        $this->key = $key;
+        $this->timeout = $timeout;
+    }
+
+    public function setLanguage(string $lang): bool
+    {
+        if (!in_array($lang, self::$supportLang, true)) {
+            return false;
+        }
+
+        $this->lang = $lang;
+        return true;
+    }
+
+    public function getLanguage(): string
+    {
+        return $this->lang;
+    }
+
+    public function checkConnect(): bool
+    {
+        $payload = ['authorization' => $this->key];
+        $headers = [
+            'Content-Type: application/json',
+            'Accept-Language: ' . $this->lang,
+        ];
+
+        $response = $this->postJson('/v2/checkConnection', $payload, $headers);
+        if ($response === null) {
+            return false;
+        }
+
+        return isset($response['code']) && (int) $response['code'] === 0;
+    }
+
+    public function sendEmail(UnimailReq $req): Result
+    {
+        if (count($req->receivers) === 0) {
+            return new Result(400, 'receivers is required');
+        }
+        if ($req->subject === '') {
+            return new Result(400, 'subject is required');
+        }
+        if ($req->txtContent === '' && $req->htmlContent === '') {
+            return new Result(400, 'txt_content or html_content is required');
+        }
+
+        $formData = [
+            'authorization' => $this->key,
+            'receiver' => implode(';', $req->receivers),
+            'from' => $req->from,
+            'subject' => $req->subject,
+        ];
+
+        if ($req->route !== '') {
+            $formData['route'] = $req->route;
+        }
+        if ($req->cc !== '') {
+            $formData['cc'] = $req->cc;
+        }
+        if ($req->bcc !== '') {
+            $formData['bcc'] = $req->bcc;
+        }
+        if ($req->txtContent !== '') {
+            $formData['txtContent'] = $req->txtContent;
+        }
+        if ($req->htmlContent !== '') {
+            $formData['htmlContent'] = $req->htmlContent;
+        }
+
+        foreach ($req->attachments as $index => $attachment) {
+            $prefix = 'attachments[' . $index . ']';
+            $formData[$prefix . '.name'] = $attachment->name;
+
+            if ($attachment->fileAttachment !== null) {
+                $tempFile = tempnam(sys_get_temp_dir(), 'unimail_');
+                if ($tempFile === false) {
+                    return Result::httpError();
+                }
+
+                $bytes = file_put_contents($tempFile, $attachment->fileAttachment);
+                if ($bytes === false) {
+                    @unlink($tempFile);
+                    return Result::httpError();
+                }
+
+                $formData[$prefix . '.fileAttachment'] = curl_file_create(
+                    $tempFile,
+                    'application/octet-stream',
+                    $attachment->name
+                );
+            } elseif ($attachment->urlAttachment !== '') {
+                $formData[$prefix . '.urlAttachment'] = $attachment->urlAttachment;
+            }
+        }
+
+        $headers = ['Accept-Language: ' . $this->lang];
+        $response = $this->postMultipart('/v2/sendEmail', $formData, $headers);
+        $this->cleanupTempFiles($formData);
+
+        if ($response === null) {
+            return Result::httpError();
+        }
+
+        return Result::fromArray($response);
+    }
+
+    /** @param array<string, mixed> $formData */
+    private function cleanupTempFiles(array $formData): void
+    {
+        foreach ($formData as $value) {
+            if ($value instanceof \CURLFile) {
+                $filename = $value->getFilename();
+                if (is_file($filename)) {
+                    @unlink($filename);
+                }
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param string[] $headers
+     * @return array<string, mixed>|null
+     */
+    private function postJson(string $path, array $payload, array $headers)
+    {
+        $body = json_encode($payload);
+        if ($body === false) {
+            return null;
+        }
+
+        $ch = curl_init($this->host . $path);
+        if ($ch === false) {
+            return null;
+        }
+
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $this->timeout);
+
+        $raw = curl_exec($ch);
+        curl_close($ch);
+
+        if (!is_string($raw) || $raw === '') {
+            return null;
+        }
+
+        $decoded = json_decode($raw, true);
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * @param array<string, mixed> $formData
+     * @param string[] $headers
+     * @return array<string, mixed>|null
+     */
+    private function postMultipart(string $path, array $formData, array $headers)
+    {
+        $ch = curl_init($this->host . $path);
+        if ($ch === false) {
+            return null;
+        }
+
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $formData);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $this->timeout);
+
+        $raw = curl_exec($ch);
+        curl_close($ch);
+
+        if (!is_string($raw) || $raw === '') {
+            return null;
+        }
+
+        $decoded = json_decode($raw, true);
+        return is_array($decoded) ? $decoded : null;
+    }
+}
