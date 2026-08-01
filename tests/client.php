@@ -130,7 +130,7 @@ function testIntegrationExampleSendEmail(): void
     if (!$result instanceof Result) {
         throw new RuntimeException('integration result type failed');
     }
-    assertSameValue(10, $result->code, 'integration sendEmail');
+    assertSameValue(0, $result->code, 'integration sendEmail');
 }
 
 /**

@@ -4,20 +4,40 @@ declare(strict_types=1);
 
 namespace Unimails\UnimailPhpSdk;
 
+/**
+ * @package Unimails\UnimailPhpSdk
+ * 邮件发送的响应体
+ */
 class Result
 {
-    /** @var int */
+    /**
+     * 响应码: 成为功为0，失败为非0 
+     * @var int
+     */
     public $code;
 
-    /** @var string */
+    /**
+     * 相应消息, 可以通过这个判断具体失败原因 
+     * @var string 
+     */
     public $msg;
 
-    /** @var mixed */
+    /**
+     * 响应数据, 具体内容根据不同的请求而不同 
+     * @var mixed
+     */
     public $data;
 
     /** @var array<string, mixed> */
     private $extra = [];
 
+    /**
+     * 构造函数
+     * @param int $code 响应码
+     * @param string $msg 响应消息
+     * @param mixed $data 响应数据
+     * @param array<string, mixed> $payload 额外的响应数据
+     */
     public function __construct(int $code = 0, string $msg = 'success', $data = null, array $payload = [])
     {
         $this->code = $code;
@@ -31,7 +51,11 @@ class Result
             $this->extra[$key] = $value;
         }
     }
-
+    /**
+     * 从数组创建Result对象
+     * @param array<string, mixed> $payload 响应数据
+     * @return self
+     */
     public static function fromArray(array $payload): self
     {
         return new self(
@@ -41,18 +65,27 @@ class Result
             $payload
         );
     }
-
+    /**
+     * 创建一个HTTP错误的Result对象
+     * @return self
+     */
     public static function httpError(): self
     {
         return new self(500, 'http error');
     }
-
+    /**
+     * 判断是否成功
+     * @return bool
+     */
     public function isSuccess(): bool
     {
         return $this->code === 0;
     }
 
-    /** @return array<string, mixed> */
+    /** 
+     * 将Result对象转换为数组
+     * @return array<string, mixed>
+     */
     public function toArray(): array
     {
         return array_merge(
@@ -64,7 +97,10 @@ class Result
             $this->extra
         );
     }
-
+    /**
+     * 将Result对象转换为JSON字符串
+     * @return string
+     */
     public function toJson(): string
     {
         $json = json_encode($this->toArray(), JSON_UNESCAPED_UNICODE);
@@ -76,7 +112,11 @@ class Result
         return $this->toJson();
     }
 
-    /** @return mixed|null */
+    /** 
+     * 获取额外的响应数据
+     * @param string $key 键名
+     * @return mixed|null 
+     */
     public function get(string $key)
     {
         if ($key === 'code') {

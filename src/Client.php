@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Unimails\UnimailPhpSdk;
 
+/**
+ * @package Unimails\UnimailPhpSdk
+ * 邮件发送的客户端
+ */
 class Client
 {
-    public const DOMAIN = 'https://uniapi.allcloud.top/unimail';
-    public const TIMEOUT_SECONDS = 120;
+    private const DOMAIN = 'https://uniapi.allcloud.top/unimail';
+    private const TIMEOUT_SECONDS = 120;
 
     /** @var string[] */
     private static $supportLang = ['zh', 'en', 'vi', 'th', 'id', 'gu'];
@@ -23,14 +27,21 @@ class Client
 
     /** @var int */
     private $timeout;
-
+    /**
+     * 构造函数
+     * @param string $key API Key
+     */
     public function __construct(string $key, string $host = self::DOMAIN, int $timeout = self::TIMEOUT_SECONDS)
     {
         $this->host = rtrim($host, '/');
         $this->key = $key;
         $this->timeout = $timeout;
     }
-
+    /**
+     * 设置相应msg语言
+     * @param string $lang 语言代码, 支持的语言代码有: zh, en, vi, th, id, gu
+     * @return bool 设置成功返回true, 否则返回false
+     */
     public function setLanguage(string $lang): bool
     {
         if (!in_array($lang, self::$supportLang, true)) {
@@ -40,12 +51,19 @@ class Client
         $this->lang = $lang;
         return true;
     }
-
+    /**
+     * 获取当前设置的语言
+     * @return string 语言代码
+     */
     public function getLanguage(): string
     {
         return $this->lang;
     }
 
+    /**
+     * 检查连接是否以及key是否验证成功
+     * @return bool 连接成功返回true, 否则返回false
+     */
     public function checkConnect(): bool
     {
         $payload = ['authorization' => $this->key];
@@ -62,6 +80,11 @@ class Client
         return isset($response['code']) && (int) $response['code'] === 0;
     }
 
+    /**
+     * 发送邮件
+     * @param UnimailReq $req 邮件请求对象
+     * @return Result 邮件发送结果对象
+     */
     public function sendEmail(UnimailReq $req): Result
     {
         if (count($req->receivers) === 0) {
