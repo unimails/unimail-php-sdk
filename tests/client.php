@@ -90,6 +90,100 @@ function testAppendFileAttachment(): void
     }
 }
 
+function testLocalHttpRequests(): void
+{
+    $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
+    if ($socket === false) {
+        throw new RuntimeException('failed to allocate local test port: ' . $error);
+    }
+    $address = stream_socket_get_name($socket, false);
+    fclose($socket);
+    if ($address === false) {
+        throw new RuntimeException('failed to determine local test port');
+    }
+
+    $process = proc_open(
+        [PHP_BINARY, '-d', 'enable_post_data_reading=0', '-S', $address, __DIR__ . '/http-router.php'],
+        [
+            ['pipe', 'r'],
+            ['pipe', 'w'],
+            ['pipe', 'w'],
+        ],
+        $pipes
+    );
+    if (!is_resource($process)) {
+        throw new RuntimeException('failed to start local HTTP server');
+    }
+    fclose($pipes[0]);
+
+    try {
+        $ready = false;
+        for ($i = 0; $i < 100; $i++) {
+            $connection = @stream_socket_client('tcp://' . $address, $errno, $error, 0.1);
+            if ($connection !== false) {
+                fclose($connection);
+                $ready = true;
+                break;
+            }
+            if (!proc_get_status($process)['running']) {
+                break;
+            }
+            usleep(50000);
+        }
+        if (!$ready) {
+            throw new RuntimeException('local HTTP server did not start');
+        }
+
+        set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
+            if ($severity === E_DEPRECATED || $severity === E_USER_DEPRECATED) {
+                throw new ErrorException($message, 0, $severity, $file, $line);
+            }
+            return false;
+        });
+        try {
+            $client = new Client('test-key', 'http://' . $address);
+            $client->setLanguage('en');
+            assertSameValue(true, $client->checkConnect(), 'local checkConnect');
+
+            $req = new UnimailReq();
+            $req->receivers = ['one@example.com', 'two@example.com'];
+            $req->subject = 'test subject';
+            $req->txtContent = 'test content';
+            $req->appendFile('attachment.txt', __DIR__ . '/attachment.txt');
+            $req->appendUri('remote.txt', 'https://example.com/remote.txt');
+            $result = $client->sendEmail($req);
+
+            assertSameValue(0, $result->code, 'local sendEmail code');
+            assertSameValue('POST', $result->data['method'], 'local sendEmail method');
+            assertSameValue('en', $result->data['language'], 'local sendEmail language');
+            assertSameValue(true, strpos($result->data['contentType'], 'multipart/form-data;') === 0, 'local sendEmail content type');
+            $body = base64_decode($result->data['body'], true);
+            if ($body === false) {
+                throw new RuntimeException('invalid local sendEmail body');
+            }
+            $fields = [
+                'authorization' => 'test-key',
+                'receiver' => 'one@example.com;two@example.com',
+                'subject' => 'test subject',
+                'txtContent' => 'test content',
+                'attachments[1].urlAttachment' => 'https://example.com/remote.txt',
+            ];
+            foreach ($fields as $name => $value) {
+                assertSameValue(true, strpos($body, 'name="' . $name . "\"\r\n\r\n" . $value . "\r\n") !== false, 'local sendEmail ' . $name);
+            }
+            assertSameValue(true, strpos($body, 'name="attachments[0].fileAttachment"; filename="attachment.txt"') !== false, 'local sendEmail attachment name');
+            assertSameValue(true, strpos($body, file_get_contents(__DIR__ . '/attachment.txt')) !== false, 'local sendEmail attachment content');
+        } finally {
+            restore_error_handler();
+        }
+    } finally {
+        proc_terminate($process);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($process);
+    }
+}
+
 function testCheckConnectioExampleSendEmail(): void
 {
     $key = getenv('UNIMAIL_TEST_KEY');
@@ -240,6 +334,7 @@ try {
         'testSetLanguage',
         'testSendEmailValidationErrors',
         'testAppendFileAttachment',
+        'testLocalHttpRequests',
         'testCheckConnectioExampleSendEmail',
         'testIntegrationExampleSendEmail',
     ];

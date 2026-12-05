@@ -18,7 +18,7 @@ unimail 的 php 语言 sdk, 快速集成到你的项目
 
 ## Requirements
 
-- php >= 7.2
+- PHP 8.0 及以上（PHP 8.x）
 - ext-curl
 - ext-json
 

@@ -194,7 +194,6 @@ class Client
         curl_setopt($ch, CURLOPT_TIMEOUT, $this->timeout);
 
         $raw = curl_exec($ch);
-        curl_close($ch);
 
         if (!is_string($raw) || $raw === '') {
             return null;
@@ -223,7 +222,6 @@ class Client
         curl_setopt($ch, CURLOPT_TIMEOUT, $this->timeout);
 
         $raw = curl_exec($ch);
-        curl_close($ch);
 
         if (!is_string($raw) || $raw === '') {
             return null;

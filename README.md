@@ -18,7 +18,7 @@ This is a Php SDK for Unimail. Quickly integrate into your project
 
 ## Requirements
 
-- php >= 7.2
+- PHP 8.0 or later (PHP 8.x)
 - ext-curl
 - ext-json
 
