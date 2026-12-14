@@ -53,7 +53,8 @@ $client->checkConnect();
 // send email
 $req = new UnimailReq();
 $req->route = 'route';
-$req->from = 'unimail';
+$req->from = 'sender@example.com'; // Optional sender email address
+$req->nickname = 'unimail'; // Optional sender display name
 $req->receivers = ['demo@example.com'];
 $req->subject = 'test';
 $req->txtContent = "text content";

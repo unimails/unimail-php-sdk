@@ -53,7 +53,8 @@ $client->checkConnect();
 // 发送邮件
 $req = new UnimailReq();
 $req->route = 'route';
-$req->from = 'unimail';
+$req->from = 'sender@example.com'; // 可选：发件人邮箱
+$req->nickname = 'unimail'; // 可选：发件人昵称
 $req->receivers = ['demo@example.com'];
 $req->subject = 'test';
 $req->txtContent = "text content";

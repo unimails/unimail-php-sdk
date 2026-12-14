@@ -100,10 +100,15 @@ class Client
         $formData = [
             'authorization' => $this->key,
             'receiver' => implode(';', $req->receivers),
-            'from' => $req->from,
             'subject' => $req->subject,
         ];
 
+        if ($req->from !== '') {
+            $formData['from'] = $req->from;
+        }
+        if ($req->nickname !== '') {
+            $formData['nickname'] = $req->nickname;
+        }
         if ($req->route !== '') {
             $formData['route'] = $req->route;
         }

@@ -149,6 +149,8 @@ function testLocalHttpRequests(): void
             $req->receivers = ['one@example.com', 'two@example.com'];
             $req->subject = 'test subject';
             $req->txtContent = 'test content';
+            $req->from = 'sender@example.com';
+            $req->nickname = 'unimail';
             $req->appendFile('attachment.txt', __DIR__ . '/attachment.txt');
             $req->appendUri('remote.txt', 'https://example.com/remote.txt');
             $result = $client->sendEmail($req);
@@ -166,6 +168,8 @@ function testLocalHttpRequests(): void
                 'receiver' => 'one@example.com;two@example.com',
                 'subject' => 'test subject',
                 'txtContent' => 'test content',
+                'from' => 'sender@example.com',
+                'nickname' => 'unimail',
                 'attachments[1].urlAttachment' => 'https://example.com/remote.txt',
             ];
             foreach ($fields as $name => $value) {
@@ -173,6 +177,24 @@ function testLocalHttpRequests(): void
             }
             assertSameValue(true, strpos($body, 'name="attachments[0].fileAttachment"; filename="attachment.txt"') !== false, 'local sendEmail attachment name');
             assertSameValue(true, strpos($body, file_get_contents(__DIR__ . '/attachment.txt')) !== false, 'local sendEmail attachment content');
+
+            foreach ([['', ''], ['sender@example.com', ''], ['', 'unimail']] as [$from, $nickname]) {
+                $req->from = $from;
+                $req->nickname = $nickname;
+                $result = $client->sendEmail($req);
+                assertSameValue(0, $result->code, 'optional sender fields sendEmail code');
+                $body = base64_decode($result->data['body'], true);
+                if ($body === false) {
+                    throw new RuntimeException('invalid optional sender fields body');
+                }
+                foreach (['from' => $from, 'nickname' => $nickname] as $name => $value) {
+                    $field = 'name="' . $name . "\"\r\n\r\n";
+                    assertSameValue($value !== '', strpos($body, $field) !== false, 'optional sender field ' . $name);
+                    if ($value !== '') {
+                        assertSameValue(true, strpos($body, $field . $value . "\r\n") !== false, 'optional sender value ' . $name);
+                    }
+                }
+            }
         } finally {
             restore_error_handler();
         }
@@ -213,7 +235,7 @@ function testIntegrationExampleSendEmail(): void
     $client->setLanguage('en');
     $req = new UnimailReq();
     $req->route = 'test';
-    $req->from = 'unimail';
+    $req->nickname = 'unimail';
     $req->receivers = [$receiver];
     $req->subject = 'test';
     $req->htmlContent = 'test from php sdk';

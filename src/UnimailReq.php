@@ -14,15 +14,21 @@ use InvalidArgumentException;
 class UnimailReq
 {
     /** 
-     * 请求路由
+     * 请求路由 (可选)
      * @var string 
      */
     public $route = '';
     /**
-     * 邮件昵称
-     *  @var string
+     * 发件人邮箱（可选）
+     * @var string
      */
     public $from = '';
+
+    /**
+     * 邮件昵称（可选）
+     * @var string
+     */
+    public $nickname = '';
 
     /**
      * 收件人列表 
@@ -31,13 +37,13 @@ class UnimailReq
     public $receivers = [];
 
     /**
-     * 抄送人 
+     * 抄送人 (可选)
      * @var string 
      */
     public $cc = '';
 
     /** 
-     * 密送人
+     * 密送人 (可选)
      * @var string 
      */
     public $bcc = '';
